@@ -46,13 +46,48 @@
 
   const current = CONFIGS[group] || CONFIGS.solo;
 
-  function showFeedback(msg) {
+  function showFeedback(msg, durationMs) {
     if (!feedbackEl) return;
     feedbackEl.textContent = msg;
     window.clearTimeout(feedbackEl._timer);
     feedbackEl._timer = window.setTimeout(function () {
       feedbackEl.textContent = '';
-    }, 3200);
+    }, durationMs || 3200);
+  }
+
+  function buildGoogleCalendarUrl() {
+    const params = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: current.ics.summary,
+      dates: '20270116T010000Z/20270116T080000Z',
+      details: current.ics.description,
+      location: current.ics.location
+    });
+    return 'https://calendar.google.com/calendar/render?' + params.toString();
+  }
+
+  function showCalendarFeedback() {
+    if (!feedbackEl) return;
+    const ua = navigator.userAgent || '';
+    const isAndroid = /Android/i.test(ua);
+    window.clearTimeout(feedbackEl._timer);
+
+    if (isAndroid) {
+      feedbackEl.textContent = '';
+      feedbackEl.appendChild(document.createTextNode('已准备日历邀请；如未自动打开，可改用 '));
+      const gLink = document.createElement('a');
+      gLink.href = buildGoogleCalendarUrl();
+      gLink.target = '_blank';
+      gLink.rel = 'noopener noreferrer';
+      gLink.textContent = 'Google 日历';
+      feedbackEl.appendChild(gLink);
+      feedbackEl._timer = window.setTimeout(function () {
+        feedbackEl.textContent = '';
+      }, 8000);
+      return;
+    }
+
+    showFeedback('正在打开日历邀请；若在应用内未弹出，请用 Safari 打开。', 6000);
   }
 
   async function copyInvite() {
@@ -83,55 +118,46 @@
     showFeedback(copied ? '已复制邀请文案' : '复制未成功，请稍后重试');
   }
 
-  function downloadIcs() {
-    // 2027-01-16 09:00—16:00 Asia/Shanghai (UTC+8) => 20270116T010000Z—20270116T080000Z
-    const ics = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:' + current.ics.prodId,
-      'CALSCALE:GREGORIAN',
-      'METHOD:PUBLISH',
-      'BEGIN:VEVENT',
-      'UID:' + current.ics.uid,
-      'DTSTAMP:20261203T074500Z',
-      'DTSTART:20270116T010000Z',
-      'DTEND:20270116T080000Z',
-      'SUMMARY:' + current.ics.summary,
-      'DESCRIPTION:' + current.ics.description,
-      'LOCATION:' + current.ics.location,
-      'END:VEVENT',
-      'END:VCALENDAR'
-    ].join('\r\n');
-
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = current.ics.filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.setTimeout(function () {
-      URL.revokeObjectURL(url);
-    }, 1000);
-    showFeedback('已生成日历日程，请在系统中打开添加');
-  }
-
   if (copyBtn) {
     copyBtn.addEventListener('click', copyInvite);
   }
   if (icsBtn) {
-    icsBtn.addEventListener('click', downloadIcs);
+    icsBtn.addEventListener('click', showCalendarFeedback);
   }
+
+  function resetScrollTopInstant() {
+    if (window.location.hash) return;
+    const htmlEl = document.documentElement;
+    const prevBehavior = htmlEl.style.scrollBehavior;
+    htmlEl.style.scrollBehavior = 'auto';
+    window.scrollTo(0, 0);
+    htmlEl.scrollTop = 0;
+    if (document.body) {
+      document.body.scrollTop = 0;
+    }
+    htmlEl.style.scrollBehavior = prevBehavior;
+  }
+
+  if (!window.location.hash) {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    resetScrollTopInstant();
+  }
+
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted && !window.location.hash) {
+      resetScrollTopInstant();
+    }
+  });
 
   // Envelope opening gate (reused from original CP invitation)
   const gate = document.getElementById('envelopeGate');
   const envelope = document.getElementById('envelope');
   const openButton = document.getElementById('openInvitation');
-  const skipButton = document.getElementById('gateSkip');
   const mainEl = document.getElementById('main');
 
-  if (gate && envelope && openButton && skipButton) {
+  if (gate && envelope && openButton) {
     const GATE_SESSION_KEY = 'qiantang_gate_opened';
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let closeTimer;
@@ -153,15 +179,13 @@
     }
 
     function getGateControls() {
-      return [skipButton, openButton].filter(function (control) {
-        return !control.disabled;
-      });
+      return openButton.disabled ? [] : [openButton];
     }
 
     function showGate() {
       gate.hidden = false;
       document.body.classList.add('gate-open');
-      window.scrollTo(0, 0);
+      resetScrollTopInstant();
       openButton.focus({ preventScroll: true });
     }
 
@@ -174,7 +198,6 @@
         gate.classList.add('is-opening');
         envelope.classList.add('is-opening');
         openButton.disabled = true;
-        skipButton.disabled = true;
         closeTimer = window.setTimeout(function () {
           closeGate({ animate: false });
         }, 2600);
@@ -185,18 +208,22 @@
       gate.classList.remove('is-opening');
       envelope.classList.remove('is-opening');
       openButton.disabled = false;
-      skipButton.disabled = false;
       document.body.classList.remove('gate-open');
+      resetScrollTopInstant();
       if (mainEl) {
-        mainEl.focus({ preventScroll: true });
+        try {
+          mainEl.focus({ preventScroll: true });
+        } catch (e) {
+          mainEl.focus();
+        }
+      }
+      if (!window.location.hash && window.requestAnimationFrame) {
+        window.requestAnimationFrame(resetScrollTopInstant);
       }
     }
 
     openButton.addEventListener('click', function () {
       closeGate({ animate: true });
-    });
-    skipButton.addEventListener('click', function () {
-      closeGate({ animate: false });
     });
 
     gate.addEventListener('keydown', function (event) {
@@ -207,7 +234,10 @@
       }
       if (event.key !== 'Tab') return;
       const controls = getGateControls();
-      if (!controls.length) return;
+      if (!controls.length) {
+        event.preventDefault();
+        return;
+      }
       const first = controls[0];
       const last = controls[controls.length - 1];
       if (event.shiftKey && document.activeElement === first) {
@@ -223,4 +253,79 @@
       showGate();
     }
   }
+
+  // On Kimi hosting (ok.kimi.link), remove only the Kimi brand logo/promo link
+  // while keeping the AI content notice & report entry accessible.
+  (function stripKimiBrandPromo() {
+    const host = (window.location.hostname || '').toLowerCase();
+    if (host !== 'ok.kimi.link' && !host.endsWith('.ok.kimi.link')) return;
+
+    function pruneContainer(container) {
+      if (!container || container.nodeType !== 1) return false;
+      const promoLinks = container.querySelectorAll('.kimi-brand-link');
+      let changed = false;
+      promoLinks.forEach(function (link) {
+        if (link.parentNode) {
+          link.parentNode.removeChild(link);
+          changed = true;
+        }
+      });
+
+      // Keep the AI content notice / report button accessible after removing the promo link
+      // (Kimi SDK hides .kimi-brand-info-wrapper by default until .kimi-brand-container:hover).
+      const infoWrapper = container.querySelector('.kimi-brand-info-wrapper');
+      if (infoWrapper && infoWrapper.style.display !== 'block') {
+        infoWrapper.style.display = 'block';
+      }
+
+      return changed || Boolean(infoWrapper);
+    }
+
+    function scanOnce() {
+      const containers = document.querySelectorAll('.kimi-brand-container');
+      let found = false;
+      containers.forEach(function (container) {
+        if (pruneContainer(container)) {
+          found = true;
+        }
+      });
+      return found;
+    }
+
+    if (scanOnce()) return;
+
+    if (typeof MutationObserver === 'undefined' || !document.body) return;
+
+    let stopped = false;
+    const observer = new MutationObserver(function (mutations) {
+      if (stopped) return;
+      for (let i = 0; i < mutations.length; i++) {
+        const added = mutations[i].addedNodes;
+        for (let j = 0; j < added.length; j++) {
+          const node = added[j];
+          if (node.nodeType !== 1) continue;
+          if (
+            (node.classList && node.classList.contains('kimi-brand-container')) ||
+            (node.querySelector && node.querySelector('.kimi-brand-container'))
+          ) {
+            if (scanOnce()) {
+              stopped = true;
+              observer.disconnect();
+              return;
+            }
+          }
+        }
+      }
+    });
+
+    observer.observe(document.body, { childList: true, subtree: false });
+
+    // Safety cap: stop observing after 15s if Kimi SDK never injects the container.
+    window.setTimeout(function () {
+      if (!stopped) {
+        stopped = true;
+        observer.disconnect();
+      }
+    }, 15000);
+  })();
 })();

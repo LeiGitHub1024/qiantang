@@ -1,0 +1,18 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//StoneSoup//QianTang Solo//CN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:qiantang-solo-20270116@stonesoup.qiantang
+DTSTAMP:20261203T083000Z
+DTSTART:20270116T010000Z
+DTEND:20270116T080000Z
+SUMMARY:石头汤 · 钱汤（单人组）
+DESCRIPTION:石头汤「钱汤」单人组经验共享与共创活动。围
+ 绕使用财富、创造财富、管理财富（含风险应对）三个
+ 方向交流与共同整理。拟定全天六段日程，具体安排、
+ 地点与费用待确认，请联系邀请人同步。
+LOCATION:线下举办（具体地点待定）
+END:VEVENT
+END:VCALENDAR
