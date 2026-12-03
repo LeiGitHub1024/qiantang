@@ -594,8 +594,17 @@ summary:focus-visible {
   overflow: hidden;
 }
 
+#details {
+  padding-bottom: 40px;
+}
+
+.page-closing {
+  padding: 20px 22px 24px;
+  background-color: var(--bg-cream);
+}
+
 .closing-note {
-  margin: 36px 0 0;
+  margin: 0;
   font-size: var(--text-body);
   font-weight: 400;
   color: var(--ink-soft);
@@ -610,6 +619,14 @@ summary:focus-visible {
 
   .section {
     padding: 32px 16px 40px;
+  }
+
+  #details {
+    padding-bottom: 32px;
+  }
+
+  .page-closing {
+    padding: 18px 16px 22px;
   }
 
   .hero {
